@@ -239,3 +239,17 @@ describe('其它', () => {
     }
   });
 });
+
+describe('成熟预估', () => {
+  it('越接近 100 剩的天数越少，冬天更慢', async () => {
+    const { etaDays } = await import('../src/engine/vat');
+    const { seasonOf } = await import('../src/engine/calendar');
+    const b = newBatch(1, 0, 'local', 'ok', 'std');
+    b.progress = 50;
+    const spring = etaDays(b, 0, seasonOf);
+    const winter = etaDays(b, 280, seasonOf);
+    b.progress = 90;
+    expect(etaDays(b, 0, seasonOf)).toBeLessThan(spring);
+    expect(winter).toBeGreaterThan(spring);
+  });
+});

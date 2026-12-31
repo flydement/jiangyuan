@@ -1,8 +1,8 @@
 import { DAYS_PER_YEAR, dateOf, formatDate, isMonthEnd, seasonOf, termToday } from './calendar';
-import { APPRENTICE_GOAL, CELLAR, CHANNELS, COSTS, FACILITIES, KOJI, LOAN, REP_NAMES, SALES, START, YIELD } from './config';
+import { APPRENTICE_GOAL, CELLAR, CHANNELS, COSTS, ESHOP, FACILITIES, KOJI, LOAN, REP_NAMES, SALES, START, TOURISM, YIELD } from './config';
 import { rollEvents } from './events';
 import { simulateKojiDay } from './koji';
-import { addStock, makeOrder, repLevel, simulateRetail } from './market';
+import { addStock, makeOrder, repLevel, simulateOnline, simulateRetail } from './market';
 import { Rng, round } from './rng';
 import { apprentice, computeLabor, earn, log, masterPresent, pay } from './state';
 import { computeEnding } from './ending';
@@ -95,6 +95,26 @@ export function endDay(s: GameState) {
     s.stats.soldQty += qty;
     s.stats.soldStarSum += retail.starSum;
     s.reputation = Math.max(0, s.reputation + retail.repDelta);
+  }
+
+  // 4b. 网店
+  const online = simulateOnline(s, rng, s.flags.liveDay === s.day);
+  if (online.revenue > 0) {
+    s.receivables.push({ id: s.nextId++, from: '网店平台', amount: online.revenue, dueDay: s.day + ESHOP.payDays });
+    s.stats.soldQty += Object.values(online.sold).reduce((a, b) => a + b, 0);
+    s.stats.soldStarSum += online.starSum;
+    if (online.boom) log(s, `网店爆单了！一天卖出 ¥${online.revenue.toLocaleString()}，7 天后到账。`, 'good');
+  }
+  if (online.badReview) {
+    s.reputation = Math.max(0, s.reputation + online.repDelta);
+    log(s, '网店来了条差评：“酱油寡淡，不如超市的。”口碑 -8。', 'bad');
+  }
+
+  // 4c. 厂店体验区门票
+  if (s.facilities.tourism && w.type !== 'storm') {
+    const visitors = Math.max(0, Math.round(repLevel(s.reputation) * TOURISM.perLevel * (w.type === 'rain' ? 0.4 : 1) * rng.range(0.6, 1.4)));
+    if (visitors) earn(s, visitors * TOURISM.ticket);
+    s.flags.visitorsToday = visitors;
   }
 
   // 5. 订单过期、回款

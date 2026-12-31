@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { CELLAR, CHANNELS, GIFT, PRODUCTS, PRODUCT_IDS, QUALITY_MULT, REP_NAMES, SUPERMARKET_FEE, TIERS } from '../engine/config';
+import { CELLAR, CHANNELS, ESHOP, GIFT, PRODUCTS, PRODUCT_IDS, QUALITY_MULT, REP_NAMES, SUPERMARKET_FEE, TIERS } from '../engine/config';
 import { avgStars, canFulfil, orderValue, repLevel, retailUnitPrice, stockOf } from '../engine/market';
 import type { ChannelId } from '../engine/types';
 import type { PriceTier, ProductId } from '../engine/types';
 import { useGame } from './context';
+import { LabelDesigner } from './Label';
 import { money, starText } from './format';
 
 export function Shop() {
@@ -107,10 +108,38 @@ export function Shop() {
                 </tr>
               );
             })}
+            <tr>
+              <td>
+                网店 / 直播 <small className="muted">自营</small>
+              </td>
+              <td>{ESHOP.payDays} 天回款</td>
+              <td>
+                {s.flags.eshop ? (
+                  <span className="good">营业中</span>
+                ) : !s.facilities.bottling ? (
+                  <span className="muted">要先建灌装线</span>
+                ) : lv < ESHOP.minRep ? (
+                  <span className="muted">口碑到「{REP_NAMES[ESHOP.minRep]}」</span>
+                ) : (
+                  <button className="btn-primary" onClick={() => dispatch({ type: 'openEshop' })}>
+                    开网店 {money(ESHOP.setup)}
+                  </button>
+                )}
+              </td>
+            </tr>
+            {s.facilities.tourism && (
+              <tr>
+                <td>厂店体验区</td>
+                <td>现结</td>
+                <td className="good">今天游客 {s.flags.visitorsToday ?? 0} 人</td>
+              </tr>
+            )}
           </tbody>
         </table>
         {hasSales && <p className="muted">老周在跑渠道：订单来得更勤，送货不占你的下午。</p>}
       </div>
+
+      <LabelDesigner />
 
       <div className="panel">
         <h2>礼盒与陈酿</h2>

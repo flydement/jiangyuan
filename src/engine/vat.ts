@@ -173,3 +173,14 @@ export function emptyVat(vat: Vat) {
 }
 
 export const isActive = (v: Vat) => v.status === 'ferment' || v.status === 'mature';
+
+/** 估算还要多少天成熟（按季节速度和一般天气折算，仅供参考） */
+export function etaDays(b: Batch, today: number, seasonAt: (day: number) => Season): number {
+  let p = b.progress;
+  let d = 0;
+  while (p < 100 && d < 720) {
+    p += (100 / BASE_DAYS) * SEASON_SPEED[seasonAt(today + d)] * SALT[b.salt].speed * 0.85;
+    d++;
+  }
+  return d;
+}

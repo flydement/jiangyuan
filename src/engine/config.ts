@@ -51,6 +51,21 @@ export const SALES = { name: '老周', salary: 3000, commission: 0.02, orderSpee
 /** 商超进场条码费 */
 export const SUPERMARKET_FEE = 5000;
 
+/** 瓶贴：牛皮纸老式标更招老街坊和游客，现代标更适合网店和商超 */
+export const LABELS = {
+  kraft: { name: '老式牛皮纸标', retail: 1.1, online: 0.9, bulk: 1, desc: '老街坊和游客认这个' },
+  modern: { name: '现代设计标', retail: 0.95, online: 1.25, bulk: 1.2, desc: '网店、商超更好卖' },
+} as const;
+export const LABEL_CHANGE_COST = 2000;
+export const LABEL_COLORS = ['#8a2b1d', '#2f4a3a', '#1f3550', '#6b4226', '#b8860b'];
+
+/** 网店/直播：零售价 85%（含快递），T+7 回款；爆单快、差评也快 */
+export const ESHOP = { setup: 3000, priceMult: 0.85, payDays: 7, minRep: 2, boomChance: 0.05, liveMult: 3 };
+export const ESHOP_DEMAND: Record<ProductId, number> = { premium: 2, light: 4, dark: 2, pickle: 2, aged: 1, gift: 1.5 };
+
+/** 厂店体验区：每天游客 = 口碑等级 × 6 ± 随机，门票 ¥20 */
+export const TOURISM = { ticket: 20, perLevel: 6 };
+
 export const YIELD = { premium: 60, light: 180, dark: 60, dregs: 100, pickle: 150, pickleDregs: 100, pickleDays: 25, pickleCapacity: 3 };
 
 /** 星级对应的价格倍率，下标 0 = 1 星 */
@@ -77,6 +92,7 @@ export const FACILITIES: Record<FacilityId, { name: string; cost: number; upkeep
   pressRoom: { name: '压榨间', cost: 18000, upkeep: 0, desc: '出油率 +8%，压榨只耗 1 工分', minYard: 2 },
   bottling: { name: '灌装线', cost: 35000, upkeep: 300, desc: '瓶装产能上来，能进商超（另交条码费 ¥5,000）；电费 ¥300/月', minYard: 3 },
   cellar: { name: '陈酿窖', cost: 25000, upkeep: 0, desc: '生抽入窖一年变陈酿，星级 +1，售价翻倍', minYard: 3 },
+  tourism: { name: '厂店体验区', cost: 30000, upkeep: 500, desc: '游客来打酱油、看晒场：门票收入，零打客流 +30%', minYard: 4 },
 };
 export const SHED_COVERS = 8;
 

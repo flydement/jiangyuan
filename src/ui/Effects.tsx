@@ -84,3 +84,29 @@ export function DayCurtain({ enabled }: { enabled: boolean }) {
     </div>
   );
 }
+
+/** 成就达成的横幅（不打断游戏） */
+export function AchievementBanner() {
+  const [queue, setQueue] = useState<{ id: number; icon: string; name: string; desc: string }[]>([]);
+  const onFx = useCallback((fx: Fx) => {
+    if (fx.kind !== 'achievement') return;
+    const id = ++seq;
+    setQueue((q) => [...q, { id, icon: fx.ach.icon, name: fx.ach.name, desc: fx.ach.desc }]);
+    setTimeout(() => setQueue((q) => q.filter((x) => x.id !== id)), 3800);
+  }, []);
+  useFx(onFx);
+  return (
+    <div className="ach-stack" role="status" aria-live="polite">
+      {queue.map((a) => (
+        <div key={a.id} className="ach-banner">
+          <span className="ach-icon">{a.icon}</span>
+          <div>
+            <small>成就达成</small>
+            <b>{a.name}</b>
+            <span className="muted">{a.desc}</span>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

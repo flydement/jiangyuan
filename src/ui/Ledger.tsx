@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { exportSave, importSave } from '../engine/save';
+import { ACHIEVEMENTS } from '../engine/achievements';
 import { formatDate } from '../engine/calendar';
 import { yearScore } from '../engine/ending';
 import type { Tone } from '../engine/types';
@@ -83,6 +84,24 @@ export function Ledger({ onLoad }: { onLoad?: (s: import('../engine/types').Game
         <p className="muted">
           累计营收 {money(s.stats.revenue)} · 压榨 {s.stats.pressed} 缸 · 坏缸 {s.stats.lost} · 送货 {s.stats.delivered} 单
         </p>
+      </div>
+
+      <div className="panel wide">
+        <h2>
+          成就 <small>{ACHIEVEMENTS.filter((a) => s.flags[`ach_${a.id}`] !== undefined).length}/{ACHIEVEMENTS.length}</small>
+        </h2>
+        <ul className="ach-grid">
+          {ACHIEVEMENTS.map((a) => {
+            const day = s.flags[`ach_${a.id}`];
+            return (
+              <li key={a.id} className={day !== undefined ? 'got' : ''} title={day !== undefined ? `第 ${day + 1} 天达成` : '未达成'}>
+                <span className="ach-icon">{day !== undefined ? a.icon : '🔒'}</span>
+                <b>{a.name}</b>
+                <small>{a.desc}</small>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
       <div className="panel">

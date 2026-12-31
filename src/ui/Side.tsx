@@ -49,6 +49,11 @@ export function Side() {
             <button disabled={!masterPresent(s)} onClick={() => dispatch({ type: 'afternoon', act: 'learn' })} title="学满 20 次你也会看曲">
               跟顾伯学艺
             </button>
+            {!!s.flags.eshop && (
+              <button className="hot" onClick={() => dispatch({ type: 'afternoon', act: 'live' })} title="今天网店销量 ×3">
+                📱 直播带货
+              </button>
+            )}
             <button className="ghost" onClick={() => dispatch({ type: 'afternoon', act: 'rest' })}>
               歇一歇
             </button>

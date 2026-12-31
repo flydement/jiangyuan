@@ -7,7 +7,7 @@ import { useGame } from './context';
 import { money, pts } from './format';
 import { useTween } from './fx';
 
-export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound }: { speed: number; setSpeed: (n: number) => void; onEndDay: () => void; onMenu: () => void; sound: boolean; onSound: () => void }) {
+export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound, onHelp }: { speed: number; setSpeed: (n: number) => void; onEndDay: () => void; onMenu: () => void; sound: boolean; onSound: () => void; onHelp: () => void }) {
   const { game: s } = useGame();
   const t = s.weather.today;
   const term = currentTerm(s.day);
@@ -74,6 +74,9 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound }: { 
       </dl>
 
       <div className="time-ctl">
+        <button className="icon-btn" onClick={onHelp} title="酿造手册（?）" aria-label="酿造手册">
+          ？
+        </button>
         <button className="icon-btn" onClick={onSound} aria-pressed={sound} title={sound ? '关掉声音' : '打开雨声、鸟叫和节气铃'}>
           {sound ? '🔊' : '🔈'}
         </button>

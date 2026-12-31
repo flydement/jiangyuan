@@ -1,4 +1,4 @@
-import { CELLAR, CHANNELS, COSTS, FACILITIES, GIFT, HIRE, KOJI, SALES, SUPERMARKET_FEE, LABOR_COST, PRODUCTS, QUALITY_MULT, SALT, SHED_COVERS, YARD_LEVELS, YIELD } from './config';
+import { CELLAR, CHANNELS, COSTS, ESHOP, LABELS, LABEL_CHANGE_COST, FACILITIES, GIFT, HIRE, KOJI, SALES, SUPERMARKET_FEE, LABOR_COST, PRODUCTS, QUALITY_MULT, SALT, SHED_COVERS, YARD_LEVELS, YIELD } from './config';
 import { endDay } from './day';
 import { EVENTS } from './events';
 import { addStock, canFulfil, hasMod, repLevel, stockOf, takeStock } from './market';
@@ -8,13 +8,16 @@ import { rainChance } from './weather';
 import { seasonOf } from './calendar';
 import { canInspect, laborLeft, log, masterPresent, pay, useLabor, withRng } from './state';
 import { checkTutorial } from './tutorial';
-import type { BeanId, FacilityId, GameState, KojiMode, PriceTier, ProductId, SaltLevel, Vat } from './types';
+import { checkAchievements } from './achievements';
+import type { BeanId, FacilityId, LabelStyle, GameState, KojiMode, PriceTier, ProductId, SaltLevel, Vat } from './types';
 import { BEANS } from './config';
 import { batchStars, emptyVat, isActive, newBatch } from './vat';
 
 export type Action =
   | { type: 'turn'; vatId: number; hand?: boolean }
   | { type: 'greet' }
+  | { type: 'openEshop' }
+  | { type: 'setLabel'; style: LabelStyle; color: string; motto: string }
   | { type: 'turnAll' }
   | { type: 'cover'; vatId: number }
   | { type: 'uncover'; vatId: number }
@@ -36,7 +39,7 @@ export type Action =
   | { type: 'setPrice'; product: ProductId; tier: PriceTier }
   | { type: 'acceptOrder'; id: number }
   | { type: 'declineOrder'; id: number }
-  | { type: 'afternoon'; act: 'hawk' | 'learn' | 'visit' | 'rest' }
+  | { type: 'afternoon'; act: 'hawk' | 'learn' | 'visit' | 'rest' | 'live' }
   | { type: 'deliver'; id: number }
   | { type: 'hireTemp' }
   | { type: 'apprentice'; staffId: string }
@@ -115,7 +118,10 @@ const needsCover = (s: GameState, v: Vat) => isActive(v) && !v.covered && !(v.sh
 export function reduce(s: GameState, a: Action): ActionResult {
   if (s.ending && a.type !== 'dismissNotice' && a.type !== 'continueGame') return fail('这一局已经结束了。');
   const res = apply(s, a);
-  if (res.ok) checkTutorial(s);
+  if (res.ok) {
+    checkTutorial(s);
+    for (const ach of checkAchievements(s)) log(s, `成就达成 ${ach.icon}「${ach.name}」：${ach.desc}。`, 'good');
+  }
   return res;
 }
 
@@ -131,6 +137,24 @@ function apply(s: GameState, a: Action): ActionResult {
         return { ok: true, msg: '你亲手翻了一遍，酱香扑鼻。香 +0.8' };
       }
       return r;
+    }
+    case 'openEshop': {
+      if (s.flags.eshop) return fail('网店已经开了。');
+      if (!s.facilities.bottling) return fail('网店要瓶装货，先建灌装线。');
+      if (repLevel(s.reputation) < ESHOP.minRep) return fail('口碑还不够，开了也没人买。');
+      if (!pay(s, ESHOP.setup)) return fail('开店钱不够。');
+      s.flags.eshop = 1;
+      log(s, `恒丰酱园网店开张！每天按零售价 85% 卖，平台 ${ESHOP.payDays} 天回款。下午可以“直播带货”。`, 'good');
+      return OK;
+    }
+    case 'setLabel': {
+      const motto = a.motto.trim().slice(0, 10) || '晒足一百八十天';
+      if (!/^#[0-9a-f]{6}$/i.test(a.color)) return fail('颜色不对。');
+      const styleChanged = a.style !== s.label.style;
+      if (styleChanged && !pay(s, LABEL_CHANGE_COST)) return fail(`换标设计费 ¥${LABEL_CHANGE_COST}，钱不够。`);
+      s.label = { style: a.style, color: a.color, motto };
+      if (styleChanged) log(s, `瓶贴换成「${LABELS[a.style].name}」。`, 'good');
+      return { ok: true, msg: styleChanged ? `换成${LABELS[a.style].name}，${LABELS[a.style].desc}。` : '瓶贴改好了。' };
     }
     case 'greet': {
       if (s.flags.greetDay !== s.day) {
@@ -369,6 +393,15 @@ function apply(s: GameState, a: Action): ActionResult {
         s.flags.hawked = 1;
         s.reputation += 2;
         return { ok: true, msg: '你站在门口吆喝：“恒丰老酱油，自带瓶打！”' };
+      }
+      if (a.act === 'live') {
+        if (!s.flags.eshop) {
+          s.afternoonUsed = false;
+          return fail('还没开网店。');
+        }
+        s.flags.liveDay = s.day;
+        s.reputation += 3;
+        return { ok: true, msg: '你在晒场架起手机直播：“家人们看，这就是晒了一百八十天的酱！”今天网店销量 ×3' };
       }
       if (a.act === 'learn') {
         if (!masterPresent(s)) {

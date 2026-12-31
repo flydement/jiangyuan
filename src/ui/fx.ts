@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { PRODUCTS, PRODUCT_IDS } from '../engine/config';
+import { ACHIEVEMENTS, type Achievement } from '../engine/achievements';
 import type { GameState } from '../engine/types';
 
 /** 动画事件总线：dispatch 前后对比状态，发出“哪口缸翻了、钱多了多少”等视觉事件。 */
 export type Fx =
   | { kind: 'vat'; vatId: number; anim: 'turn' | 'cover' | 'uncover' | 'press' | 'pitch' | 'repair' | 'crack' }
   | { kind: 'float'; text: string; tone: 'good' | 'bad' | 'info'; anchor: 'cash' | 'rep' | 'stock' }
-  | { kind: 'day'; from: GameState; to: GameState };
+  | { kind: 'day'; from: GameState; to: GameState }
+  | { kind: 'achievement'; ach: Achievement };
 
 type Listener = (fx: Fx) => void;
 const listeners = new Set<Listener>();
@@ -50,6 +52,7 @@ export function diffFx(prev: GameState, next: GameState, actionType: string) {
       if (d > 0) emit({ kind: 'float', anchor: 'stock', text: `+${Math.round(d)} ${PRODUCTS[p].unit}${PRODUCTS[p].name}`, tone: 'good' });
     }
   }
+  for (const ach of ACHIEVEMENTS) if (next.flags[`ach_${ach.id}`] !== undefined && prev.flags[`ach_${ach.id}`] === undefined) emit({ kind: 'achievement', ach });
   if (dayChanged && actionType === 'endDay') emit({ kind: 'day', from: prev, to: next });
 }
 

@@ -6,7 +6,8 @@ export type SaltLevel = 'light' | 'std' | 'heavy';
 export type KojiGrade = 'good' | 'ok' | 'bad';
 export type PriceTier = 'cheap' | 'normal' | 'premium';
 export type KojiMode = 'vent' | 'normal' | 'warm';
-export type FacilityId = 'shed' | 'kojiControl' | 'pressRoom' | 'bottling' | 'cellar';
+export type FacilityId = 'shed' | 'kojiControl' | 'pressRoom' | 'bottling' | 'cellar' | 'tourism';
+export type LabelStyle = 'kraft' | 'modern';
 export type ChannelId = 'grocery' | 'restaurant' | 'supermarket';
 export type Tone = 'info' | 'good' | 'warn' | 'bad';
 
@@ -202,6 +203,8 @@ export interface GameState {
   resun: ResunBatch[];
   /** 陈酿窖里的生抽 */
   cellar: CellarLot[];
+  /** 瓶贴设计 */
+  label: { style: LabelStyle; color: string; motto: string };
   dregs: number;
   inventory: Record<ProductId, number[]>;
   pricing: Record<ProductId, PriceTier>;

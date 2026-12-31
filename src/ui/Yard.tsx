@@ -3,7 +3,8 @@ import { BEANS, COSTS, RISK_SPOIL, SALT } from '../engine/config';
 import { rainChance } from '../engine/weather';
 import { KOJI_GRADE_NAMES, kojiGradeOf } from '../engine/koji';
 import type { SaltLevel, Vat } from '../engine/types';
-import { batchStars, isActive } from '../engine/vat';
+import { batchStars, etaDays, isActive } from '../engine/vat';
+import { seasonOf } from '../engine/calendar';
 import { useGame } from './context';
 import { starText } from './format';
 import { Radar } from './Radar';
@@ -55,7 +56,7 @@ export function VatGlyph({ v, size = 64, anim }: { v: Vat; size?: number; anim?:
 }
 
 function VatCard({ v, onOpen, anim }: { v: Vat; onOpen: () => void; anim?: string }) {
-  const { dispatch } = useGame();
+  const { game: s, dispatch } = useGame();
   const b = v.batch;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
@@ -65,7 +66,7 @@ function VatCard({ v, onOpen, anim }: { v: Vat; onOpen: () => void; anim?: strin
         <div className="vat-name">{v.name}</div>
         <div className="vat-status">
           {STATUS[v.status]}
-          {b && v.status === 'ferment' && ` ${Math.floor(b.progress)}%`}
+          {b && v.status === 'ferment' && ` ${Math.floor(b.progress)}% · 约${etaDays(b, s.day, seasonOf)}天`}
         </div>
         {b && (
           <>
@@ -130,7 +131,9 @@ export function VatDrawer({ vatId, onClose }: { vatId: number; onClose: () => vo
               <dt>进度</dt>
               <dd>{v.status === 'mature' ? `熟了 ${b.matureDays} 天${b.matureDays > 40 ? '（过晒，鲜味在掉）' : ''}` : `${b.progress.toFixed(1)}%`}</dd>
               <dt>在缸</dt>
-              <dd>{s.day - b.startDay} 天</dd>
+              <dd>
+                {s.day - b.startDay} 天{v.status === 'ferment' && <span className="muted">，预计还要约 {etaDays(b, s.day, seasonOf)} 天</span>}
+              </dd>
               <dt>日晒</dt>
               <dd>{Math.round(b.sunHours)} 小时 · 翻缸 {b.turns} 次</dd>
               <dt>风险</dt>

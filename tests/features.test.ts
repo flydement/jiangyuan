@@ -157,3 +157,55 @@ describe('互动', () => {
     expect(s.koji.batches[0].health).toBeCloseTo(Math.min(100, h + 7));
   });
 });
+
+describe('网店、瓶贴、厂店、成就', () => {
+  it('开网店要灌装线；开了以后每天有平台回款', () => {
+    const s = rich();
+    expect(reduce(s, { type: 'openEshop' }).ok).toBe(false);
+    s.facilities.bottling = true;
+    expect(reduce(s, { type: 'openEshop' }).ok).toBe(true);
+    s.inventory.light = [0, 0, 500, 0, 0];
+    endDay(s);
+    expect(s.receivables.some((r) => r.from === '网店平台')).toBe(true);
+  });
+  it('直播当天网店卖得更多', () => {
+    const base = rich(5);
+    base.facilities.bottling = true;
+    reduce(base, { type: 'openEshop' });
+    base.inventory.light = [0, 0, 5000, 0, 0];
+    const a = structuredClone(base);
+    const b = structuredClone(base);
+    reduce(b, { type: 'afternoon', act: 'live' });
+    endDay(a);
+    endDay(b);
+    const online = (x: GameState) => x.receivables.filter((r) => r.from === '网店平台').reduce((t, r) => t + r.amount, 0);
+    expect(online(b)).toBeGreaterThan(online(a) * 2);
+  });
+  it('换瓶贴风格收设计费，颜色乱填被拒', () => {
+    const s = rich();
+    const cash = s.cash;
+    expect(reduce(s, { type: 'setLabel', style: 'kraft', color: '#123456', motto: '老味道' }).ok).toBe(true);
+    expect(s.cash).toBe(cash);
+    expect(reduce(s, { type: 'setLabel', style: 'modern', color: '#123456', motto: '老味道' }).ok).toBe(true);
+    expect(s.cash).toBe(cash - 2000);
+    expect(reduce(s, { type: 'setLabel', style: 'modern', color: 'red;}', motto: 'x' }).ok).toBe(false);
+  });
+  it('厂店体验区卖门票', () => {
+    const s = rich();
+    s.facilities.tourism = true;
+    s.inventory = { premium: [0, 0, 0, 0, 0], light: [0, 0, 0, 0, 0], dark: [0, 0, 0, 0, 0], pickle: [0, 0, 0, 0, 0], aged: [0, 0, 0, 0, 0], gift: [0, 0, 0, 0, 0] };
+    const rev = s.stats.revenue;
+    endDay(s);
+    expect(s.flags.visitorsToday).toBeGreaterThan(0);
+    expect(s.stats.revenue).toBeGreaterThan(rev);
+  });
+  it('成就只记一次，写进流水账', () => {
+    const s = rich();
+    s.stats.turns = 99;
+    reduce(s, { type: 'turn', vatId: 1 });
+    expect(s.flags.ach_turn100).toBe(s.day);
+    const n = s.log.filter((l) => l.text.includes('翻缸百遍')).length;
+    reduce(s, { type: 'turn', vatId: 2 });
+    expect(s.log.filter((l) => l.text.includes('翻缸百遍')).length).toBe(n);
+  });
+});

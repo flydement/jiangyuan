@@ -15,7 +15,8 @@ import { Side } from './ui/Side';
 import { Start } from './ui/Start';
 import { TopBar } from './ui/TopBar';
 import { Yard } from './ui/Yard';
-import { DayCurtain, FloatLayer } from './ui/Effects';
+import { AchievementBanner, DayCurtain, FloatLayer } from './ui/Effects';
+import { Help } from './ui/Help';
 import { diffFx } from './ui/fx';
 import { type Sfx, play, setAmbient, soundEnabled, toggleSound } from './ui/sound';
 
@@ -44,6 +45,7 @@ export default function App() {
   const [toast, setToast] = useState<{ text: string; bad: boolean; id: number } | null>(null);
   const [canContinue] = useState(hasSave);
   const [sound, setSound] = useState(soundEnabled);
+  const [help, setHelp] = useState(false);
   const ackRef = useRef<Record<string, number>>({});
   const lastPause = useRef<{ text: string; soft: boolean } | null>(null);
 
@@ -103,6 +105,11 @@ export default function App() {
     return () => clearInterval(id);
   }, [speed, commit, showToast]);
 
+  // 切分区回到顶部
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [tab]);
+
   // 环境声跟着天气走
   useEffect(() => {
     if (game) setAmbient(game.weather.today.type === 'storm' ? 'storm' : game.weather.today.shown);
@@ -122,6 +129,8 @@ export default function App() {
       } else if (e.key === 'r' || e.key === 'R') dispatch({ type: 'routine' });
       else if (e.key === 'p' || e.key === 'P') setSpeed((v) => (v ? 0 : 1));
       else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1].id);
+      else if (e.key === '?') setHelp((h) => !h);
+      else if (e.key === 'Escape') setHelp(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -164,6 +173,7 @@ export default function App() {
             setSpeed(n);
           }}
           onEndDay={endDay}
+          onHelp={() => setHelp(true)}
           sound={sound}
           onSound={() => game && setSound(toggleSound(game.weather.today.shown))}
           onMenu={() => {
@@ -190,7 +200,9 @@ export default function App() {
           </main>
           <Side />
         </div>
+        {help && <Help onClose={() => setHelp(false)} />}
         <FloatLayer />
+        <AchievementBanner />
         <DayCurtain enabled={speed <= 1} />
         <EventModal />
         <NoticeModal />

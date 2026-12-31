@@ -1,5 +1,5 @@
 import { dateOf, isMarketDay } from './calendar';
-import { CHANNELS, GIFT, PRODUCTS, PRODUCT_IDS, QUALITY_MULT, REP_LEVELS, TIERS } from './config';
+import { CHANNELS, ESHOP, ESHOP_DEMAND, GIFT, LABELS, PRODUCTS, PRODUCT_IDS, QUALITY_MULT, REP_LEVELS, TIERS } from './config';
 import { Rng, round } from './rng';
 import type { ChannelId, GameState, Order, ProductId } from './types';
 
@@ -70,6 +70,7 @@ export function simulateRetail(s: GameState, rng: Rng, hawked: boolean): RetailR
     if (p === 'gift') demand *= (festival ? 2.5 : 1) * (avg < GIFT.minStars ? 0.3 : 1);
     if (hasMod(s, 'dumping') && s.pricing[p] !== 'cheap') demand *= 0.7;
     if (hasMod(s, 'promo')) demand *= 1.15;
+    demand *= LABELS[s.label.style].retail * (s.facilities.tourism ? 1.3 : 1);
     const qty = p === 'gift' ? Math.floor(demand) + (rng.chance(demand % 1) ? 1 : 0) : Math.round(demand);
     const taken = takeStock(s, p, qty);
     taken.forEach((q, i) => {
@@ -85,6 +86,36 @@ export function simulateRetail(s: GameState, rng: Rng, hawked: boolean): RetailR
   return out;
 }
 
+export interface OnlineResult extends RetailResult {
+  boom: boolean;
+  badReview: boolean;
+}
+
+/** 网店：按零售价 85% 卖，平台 T+7 回款；偶尔爆单，品质差会招差评 */
+export function simulateOnline(s: GameState, rng: Rng, live: boolean): OnlineResult {
+  const out: OnlineResult = { revenue: 0, sold: { premium: 0, light: 0, dark: 0, pickle: 0, aged: 0, gift: 0 }, repDelta: 0, starSum: 0, boom: false, badReview: false };
+  if (!s.flags.eshop) return out;
+  const lv = repLevel(s.reputation);
+  out.boom = rng.chance(ESHOP.boomChance);
+  const mult = (0.5 + 0.25 * lv) * LABELS[s.label.style].online * (live ? ESHOP.liveMult : 1) * (out.boom ? 4 : 1);
+  for (const p of PRODUCT_IDS) {
+    const avg = avgStars(s, p);
+    if (!avg) continue;
+    const qty = Math.round(ESHOP_DEMAND[p] * mult * TIERS[s.pricing[p]].demand * rng.range(0.6, 1.4));
+    const taken = takeStock(s, p, qty);
+    taken.forEach((q, i) => {
+      if (!q) return;
+      out.revenue += q * PRODUCTS[p].retail * QUALITY_MULT[i] * TIERS[s.pricing[p]].price * ESHOP.priceMult;
+      out.sold[p] += q;
+      out.starSum += q * (i + 1);
+      if (i + 1 <= 2 && rng.chance(0.02 * q)) out.badReview = true;
+    });
+  }
+  if (out.badReview) out.repDelta -= 8;
+  out.revenue = round(out.revenue);
+  return out;
+}
+
 export function orderValue(o: Order, starsByProduct?: Partial<Record<ProductId, number>>): number {
   let v = 0;
   for (const [p, q] of Object.entries(o.items) as [ProductId, number][]) {
@@ -96,7 +127,7 @@ export function orderValue(o: Order, starsByProduct?: Partial<Record<ProductId, 
 
 export function makeOrder(s: GameState, ch: ChannelId, rng: Rng, opts: { priceMult?: number; payDays?: number; scale?: number; note?: string } = {}): Order {
   const c = CHANNELS[ch];
-  const scale = (opts.scale ?? 1) * (1 + repLevel(s.reputation) * 0.1);
+  const scale = (opts.scale ?? 1) * (1 + repLevel(s.reputation) * 0.1) * (ch === 'supermarket' ? LABELS[s.label.style].bulk : 1);
   const items: Partial<Record<ProductId, number>> = {};
   const r = (a: number, b: number) => Math.round((rng.int(a, b) * scale) / 10) * 10;
   if (ch === 'grocery') {

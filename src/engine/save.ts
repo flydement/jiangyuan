@@ -26,6 +26,8 @@ export function loadGame(): GameState | null {
     s.pricing.gift ??= 'normal';
     s.facilities.bottling ??= false;
     s.facilities.cellar ??= false;
+    s.facilities.tourism ??= false;
+    s.label ??= { style: 'kraft', color: '#8a2b1d', motto: '晒足一百八十天' };
     return s;
   } catch {
     return null;
