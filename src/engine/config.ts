@@ -32,13 +32,24 @@ export const SALT: Record<SaltLevel, { name: string; speed: number; umami: numbe
   heavy: { name: '偏咸', speed: 0.85, umami: 0.9, rainRisk: 0.6, dailyRisk: -0.3, desc: '慢，但稳当抗雨' },
 };
 
-export const PRODUCTS: Record<ProductId, { name: string; factory: number; retail: number; demand: number; desc: string }> = {
-  premium: { name: '头抽', factory: 22, retail: 32, demand: 3, desc: '第一道油，色浅味鲜' },
-  light: { name: '生抽', factory: 9, retail: 13, demand: 18, desc: '走量主力' },
-  dark: { name: '老抽', factory: 8, retail: 11, demand: 6, desc: '复晒浓缩，上色' },
-  pickle: { name: '酱菜', factory: 5, retail: 9, demand: 5, desc: '酱渣腌时蔬，补现金' },
+export const PRODUCTS: Record<ProductId, { name: string; unit: string; factory: number; retail: number; demand: number; desc: string }> = {
+  premium: { name: '头抽', unit: '斤', factory: 22, retail: 32, demand: 5, desc: '第一道油，色浅味鲜' },
+  light: { name: '生抽', unit: '斤', factory: 9, retail: 13, demand: 18, desc: '走量主力' },
+  dark: { name: '老抽', unit: '斤', factory: 8, retail: 11, demand: 6, desc: '复晒浓缩，上色' },
+  pickle: { name: '酱菜', unit: '斤', factory: 5, retail: 9, demand: 5, desc: '酱渣腌时蔬，补现金' },
+  aged: { name: '陈酿生抽', unit: '斤', factory: 20, retail: 38, demand: 2, desc: '窖藏一年，高溢价' },
+  gift: { name: '头抽礼盒', unit: '盒', factory: 60, retail: 88, demand: 1.2, desc: '两斤好头抽装盒，节前好卖' },
 };
-export const PRODUCT_IDS: ProductId[] = ['premium', 'light', 'dark', 'pickle'];
+export const PRODUCT_IDS: ProductId[] = ['premium', 'light', 'dark', 'pickle', 'aged', 'gift'];
+
+/** 礼盒：每盒 2 斤 4 星以上头抽 + 包装 */
+export const GIFT = { premiumPerBox: 2, boxCost: 20, minStars: 4, festivalMonths: [1, 2, 9, 10] };
+/** 陈酿：生抽入窖，满一年出 80%，星级 +1 */
+export const CELLAR = { capacity: 1500, days: 360, yield: 0.8, minStars: 3 };
+/** 销售老周：底薪 + 送货额 2% 提成；订单更勤，送货不占下午 */
+export const SALES = { name: '老周', salary: 3000, commission: 0.02, orderSpeedup: 0.7 };
+/** 商超进场条码费 */
+export const SUPERMARKET_FEE = 5000;
 
 export const YIELD = { premium: 60, light: 180, dark: 60, dregs: 100, pickle: 150, pickleDregs: 100, pickleDays: 25, pickleCapacity: 3 };
 
@@ -57,23 +68,26 @@ export const REP_NAMES = ['观望', '街坊认', '镇上有名', '县里知名',
 export const CHANNELS: Record<ChannelId, { name: string; who: string; minRep: number; priceMult: number; payDays: [number, number]; every: number; minStars: number }> = {
   grocery: { name: '镇杂货铺', who: '林掌柜', minRep: 1, priceMult: 1.05, payDays: [30, 30], every: 7, minStars: 2 },
   restaurant: { name: '本地酒楼', who: '陈老板', minRep: 2, priceMult: 1.1, payDays: [30, 45], every: 10, minStars: 3 },
+  supermarket: { name: '府城商超', who: '华联采购', minRep: 3, priceMult: 1.0, payDays: [60, 60], every: 15, minStars: 3 },
 };
 
 export const FACILITIES: Record<FacilityId, { name: string; cost: number; upkeep: number; desc: string; minYard: number }> = {
   shed: { name: '遮雨棚', cost: 12000, upkeep: 0, desc: '前 8 口缸雨天自动受保护，不用抢盖', minYard: 1 },
   kojiControl: { name: '曲房控温控湿', cost: 8000, upkeep: 200, desc: '曲房稳在适宜区间，坏曲率减半；电费 ¥200/月', minYard: 1 },
   pressRoom: { name: '压榨间', cost: 18000, upkeep: 0, desc: '出油率 +8%，压榨只耗 1 工分', minYard: 2 },
+  bottling: { name: '灌装线', cost: 35000, upkeep: 300, desc: '瓶装产能上来，能进商超（另交条码费 ¥5,000）；电费 ¥300/月', minYard: 3 },
+  cellar: { name: '陈酿窖', cost: 25000, upkeep: 0, desc: '生抽入窖一年变陈酿，星级 +1，售价翻倍', minYard: 3 },
 };
 export const SHED_COVERS = 8;
 
 export const YARD_LEVELS = [
-  { name: '镇东小酱园', maxVats: 20, minRep: 0, cost: 0 },
-  { name: '恒丰老号', maxVats: 60, minRep: 2, cost: 10000 },
-  { name: '府城名产', maxVats: 120, minRep: 3, cost: 40000 },
-  { name: '百年酱文化园', maxVats: 200, minRep: 4, cost: 90000 },
+  { name: '镇东小酱园', maxVats: 20, minRep: 0, cost: 0, koji: 4 },
+  { name: '恒丰老号', maxVats: 60, minRep: 2, cost: 10000, koji: 8 },
+  { name: '府城名产', maxVats: 120, minRep: 3, cost: 40000, koji: 16 },
+  { name: '百年酱文化园', maxVats: 200, minRep: 4, cost: 90000, koji: 24 },
 ];
 
-export const LABOR_COST = { turn: 1, cover: 0.5, uncover: 0, reinforce: 0.5, repair: 1, koji: 1, inspect: 1, pitch: 1, press: 2, collect: 1, pickle: 1 };
+export const LABOR_COST = { turn: 0.5, cover: 0.5, uncover: 0, reinforce: 0.5, repair: 1, koji: 1, inspect: 1, pitch: 1, press: 2, collect: 1, pickle: 1 };
 
 export const WEATHER_NAMES: Record<WeatherType, string> = { sunny: '晴', cloudy: '阴', rain: '雨', storm: '暴雨' };
 export const WEATHER_ICONS: Record<WeatherType, string> = { sunny: '☀️', cloudy: '☁️', rain: '🌧️', storm: '🌀' };

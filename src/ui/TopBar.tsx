@@ -1,12 +1,12 @@
 import { currentTerm, formatDate, seasonOf } from '../engine/calendar';
-import { RAIN_CHANCE, REP_LEVELS, REP_NAMES, SEASON_NAMES, WEATHER_ICONS } from '../engine/config';
+import { REP_LEVELS, REP_NAMES, SEASON_NAMES, WEATHER_ICONS } from '../engine/config';
 import { repLevel } from '../engine/market';
 import { laborLeft } from '../engine/state';
-import { weatherLabel } from '../engine/weather';
+import { rainChance, weatherLabel } from '../engine/weather';
 import { useGame } from './context';
 import { money, pts } from './format';
 
-export function TopBar({ speed, setSpeed, onEndDay, onMenu }: { speed: number; setSpeed: (n: number) => void; onEndDay: () => void; onMenu: () => void }) {
+export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound }: { speed: number; setSpeed: (n: number) => void; onEndDay: () => void; onMenu: () => void; sound: boolean; onSound: () => void }) {
   const { game: s } = useGame();
   const t = s.weather.today;
   const term = currentTerm(s.day);
@@ -31,7 +31,7 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu }: { speed: number; s
           <div>
             <b>今日{weatherLabel(t.shown, s.day)}</b>
             <div className="wx-meta">
-              {t.temp}℃ · 湿{t.humidity}% · 降雨 {RAIN_CHANCE[t.shown]}%
+              {t.temp}℃ · 湿{t.humidity}% · 降雨 {rainChance(t.shown, s.day)}%
             </div>
           </div>
         </div>
@@ -67,6 +67,9 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu }: { speed: number; s
       </dl>
 
       <div className="time-ctl">
+        <button className="icon-btn" onClick={onSound} aria-pressed={sound} title={sound ? '关掉声音' : '打开雨声、鸟叫和节气铃'}>
+          {sound ? '🔊' : '🔈'}
+        </button>
         <div className="speed" role="group" aria-label="时间速度">
           {[0, 1, 2, 4].map((n) => (
             <button key={n} className={speed === n ? 'on' : ''} onClick={() => setSpeed(n)} aria-pressed={speed === n}>
@@ -74,7 +77,7 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu }: { speed: number; s
             </button>
           ))}
         </div>
-        <button className="btn-primary end-day" onClick={onEndDay}>
+        <button className="btn-primary end-day" onClick={onEndDay} title="快捷键：空格">
           结束今天 ▸
         </button>
       </div>

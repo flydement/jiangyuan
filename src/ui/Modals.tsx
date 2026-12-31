@@ -47,7 +47,7 @@ export function NoticeModal() {
 }
 
 export function EndingModal({ onRestart }: { onRestart: () => void }) {
-  const { game: s } = useGame();
+  const { game: s, dispatch } = useGame();
   const e = s.ending;
   if (!e) return null;
   return (
@@ -74,9 +74,14 @@ export function EndingModal({ onRestart }: { onRestart: () => void }) {
             </tr>
           </tbody>
         </table>
-        <button className="btn-primary" onClick={onRestart}>
-          再开一局
-        </button>
+        <div className="btns center">
+          {e.id !== 'closed' && (
+            <button className="btn-primary" onClick={() => dispatch({ type: 'continueGame' })}>
+              继续经营下一年
+            </button>
+          )}
+          <button onClick={onRestart}>再开一局</button>
+        </div>
       </div>
     </div>
   );

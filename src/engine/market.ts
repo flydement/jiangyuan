@@ -1,5 +1,5 @@
-import { isMarketDay } from './calendar';
-import { CHANNELS, PRODUCTS, PRODUCT_IDS, QUALITY_MULT, REP_LEVELS, TIERS } from './config';
+import { dateOf, isMarketDay } from './calendar';
+import { CHANNELS, GIFT, PRODUCTS, PRODUCT_IDS, QUALITY_MULT, REP_LEVELS, TIERS } from './config';
 import { Rng, round } from './rng';
 import type { ChannelId, GameState, Order, ProductId } from './types';
 
@@ -57,7 +57,8 @@ export function simulateRetail(s: GameState, rng: Rng, hawked: boolean): RetailR
   const w = s.weather.today.type;
   const weatherMult = w === 'storm' ? 0.3 : w === 'rain' ? 0.75 : 1;
   const dayMult = isMarketDay(s.day) ? 1.5 : 1;
-  const out: RetailResult = { revenue: 0, sold: { premium: 0, light: 0, dark: 0, pickle: 0 }, repDelta: 0, starSum: 0 };
+  const out: RetailResult = { revenue: 0, sold: { premium: 0, light: 0, dark: 0, pickle: 0, aged: 0, gift: 0 }, repDelta: 0, starSum: 0 };
+  const festival = GIFT.festivalMonths.includes(dateOf(s.day).month);
   for (const p of PRODUCT_IDS) {
     const avg = avgStars(s, p);
     if (!avg) continue;
@@ -66,9 +67,10 @@ export function simulateRetail(s: GameState, rng: Rng, hawked: boolean): RetailR
     if (s.pricing[p] === 'premium' && avg < 4) qualityMult *= 0.6; // 高端价撑不住
     let demand = PRODUCTS[p].demand * (1 + 0.2 * lv) * tier.demand * weatherMult * dayMult * qualityMult * rng.range(0.8, 1.2);
     if (hawked) demand *= 1.5;
+    if (p === 'gift') demand *= (festival ? 2.5 : 1) * (avg < GIFT.minStars ? 0.3 : 1);
     if (hasMod(s, 'dumping') && s.pricing[p] !== 'cheap') demand *= 0.7;
     if (hasMod(s, 'promo')) demand *= 1.15;
-    const qty = Math.round(demand);
+    const qty = p === 'gift' ? Math.floor(demand) + (rng.chance(demand % 1) ? 1 : 0) : Math.round(demand);
     const taken = takeStock(s, p, qty);
     taken.forEach((q, i) => {
       if (!q) return;
@@ -101,6 +103,10 @@ export function makeOrder(s: GameState, ch: ChannelId, rng: Rng, opts: { priceMu
     items.light = r(60, 100);
     items.dark = r(30, 50);
     if (rng.chance(0.5)) items.pickle = r(20, 40);
+  } else if (ch === 'supermarket') {
+    items.light = r(300, 500);
+    items.dark = r(150, 250);
+    if (s.inventory.gift.some(Boolean) || rng.chance(0.3)) items.premium = r(40, 80);
   } else {
     items.light = r(120, 200);
     items.dark = r(60, 100);
@@ -113,7 +119,7 @@ export function makeOrder(s: GameState, ch: ChannelId, rng: Rng, opts: { priceMu
     minStars: c.minStars,
     priceMult: opts.priceMult ?? c.priceMult,
     payDays: opts.payDays ?? rng.int(c.payDays[0], c.payDays[1]),
-    dueDay: s.day + (ch === 'grocery' ? 6 : 8),
+    dueDay: s.day + (ch === 'grocery' ? 6 : ch === 'supermarket' ? 10 : 8),
     status: 'offer',
     offerExpires: s.day + 2,
     note: opts.note,

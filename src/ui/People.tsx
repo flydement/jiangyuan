@@ -1,4 +1,4 @@
-import { APPRENTICE_GOAL, HIRE } from '../engine/config';
+import { APPRENTICE_GOAL, HIRE, SALES } from '../engine/config';
 import { useGame } from './context';
 import { money } from './format';
 
@@ -23,10 +23,11 @@ export function People() {
           {s.staff.map((p) => (
             <article key={p.id} className={`staff-card ${p.awayDays > 0 ? 'away' : ''}`}>
               <h3>
-                {p.name} <small>{p.role === 'master' ? '老师傅' : p.graduated ? '出师帮工' : '帮工'}</small>
+                {p.name} <small>{p.role === 'master' ? '老师傅' : p.role === 'sales' ? '销售' : p.graduated ? '出师帮工' : '帮工'}</small>
               </h3>
               <p>
-                月薪 {money(p.salary)} · {p.points} 工分/天
+                月薪 {money(p.salary)}
+                {p.role === 'sales' ? ' + 2% 提成 · 跑酒楼、商超、收账' : ` · ${p.points} 工分/天`}
               </p>
               {p.awayDays > 0 && <p className="neg">{p.awayDays > 1 ? `休息中，还要 ${p.awayDays} 天` : '明天到岗'}</p>}
               {p.role === 'master' && <p className="muted">会看曲、带徒。顾伯年纪大了，换季容易病。</p>}
@@ -40,7 +41,7 @@ export function People() {
                   拜顾伯为师
                 </button>
               )}
-              {p.role === 'helper' && !['kun', 'lan'].includes(p.id) && (
+              {p.role !== 'master' && !['kun', 'lan'].includes(p.id) && (
                 <button className="ghost" onClick={() => dispatch({ type: 'fire', staffId: p.id })}>
                   辞退
                 </button>
@@ -52,6 +53,11 @@ export function People() {
           <button className="btn-primary" onClick={() => dispatch({ type: 'hire' })}>
             招一个帮工 <small>{money(HIRE.salary)}/月，+{HIRE.points} 工分</small>
           </button>
+          {!s.staff.some((p) => p.role === 'sales') && (
+            <button onClick={() => dispatch({ type: 'hireSales' })} title="口碑到「镇上有名」可请">
+              请销售{SALES.name} <small>{money(SALES.salary)}/月 + 2% 提成</small>
+            </button>
+          )}
         </div>
         <p className="muted">顾伯退休前，最好有人出师接班。出师的徒弟能在顾伯不在时看曲，也算老字号评选里的“传承”。</p>
       </div>

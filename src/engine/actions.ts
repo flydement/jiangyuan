@@ -1,9 +1,10 @@
-import { CHANNELS, COSTS, FACILITIES, HIRE, KOJI, LABOR_COST, PRODUCTS, QUALITY_MULT, RAIN_CHANCE, SALT, SHED_COVERS, YARD_LEVELS, YIELD } from './config';
+import { CELLAR, CHANNELS, COSTS, FACILITIES, GIFT, HIRE, KOJI, SALES, SUPERMARKET_FEE, LABOR_COST, PRODUCTS, QUALITY_MULT, SALT, SHED_COVERS, YARD_LEVELS, YIELD } from './config';
 import { endDay } from './day';
 import { EVENTS } from './events';
-import { addStock, canFulfil, hasMod, repLevel, takeStock } from './market';
+import { addStock, canFulfil, hasMod, repLevel, stockOf, takeStock } from './market';
 import { kojiGradeOf } from './koji';
 import { round } from './rng';
+import { rainChance } from './weather';
 import { seasonOf } from './calendar';
 import { canInspect, laborLeft, log, masterPresent, pay, useLabor, withRng } from './state';
 import { checkTutorial } from './tutorial';
@@ -39,6 +40,11 @@ export type Action =
   | { type: 'hireTemp' }
   | { type: 'apprentice'; staffId: string }
   | { type: 'hire' }
+  | { type: 'hireSales' }
+  | { type: 'packGift'; boxes: number }
+  | { type: 'cellarIn'; qty: number }
+  | { type: 'enterSupermarket' }
+  | { type: 'continueGame' }
   | { type: 'fire'; staffId: string }
   | { type: 'build'; id: FacilityId }
   | { type: 'upgradeYard' }
@@ -106,7 +112,7 @@ function batchDo(s: GameState, list: Vat[], fn: (v: Vat) => ActionResult): Actio
 const needsCover = (s: GameState, v: Vat) => isActive(v) && !v.covered && !(v.sheltered && s.facilities.shed);
 
 export function reduce(s: GameState, a: Action): ActionResult {
-  if (s.ending && a.type !== 'dismissNotice') return fail('这一局已经结束了。');
+  if (s.ending && a.type !== 'dismissNotice' && a.type !== 'continueGame') return fail('这一局已经结束了。');
   const res = apply(s, a);
   if (res.ok) checkTutorial(s);
   return res;
@@ -151,7 +157,7 @@ function apply(s: GameState, a: Action): ActionResult {
     case 'routine': {
       // 老规矩：雨大就盖，否则开盖翻缸
       const w = s.weather.today;
-      const chance = RAIN_CHANCE[w.shown];
+      const chance = rainChance(w.shown, s.day);
       if (w.shown === 'storm' || s.weather.upcoming[0]?.shown === 'storm') return apply(s, { type: 'reinforceAll' });
       if (chance >= 50) return apply(s, { type: 'coverAll' });
       apply(s, { type: 'uncoverAll' });
@@ -312,7 +318,8 @@ function apply(s: GameState, a: Action): ActionResult {
       s.orders = s.orders.filter((x) => x.id !== a.id);
       return OK;
     case 'deliver': {
-      if (s.afternoonUsed) return fail('今天下午已经安排了。');
+      const sales = s.staff.find((p) => p.role === 'sales' && p.awayDays <= 0);
+      if (s.afternoonUsed && !sales) return fail('今天下午已经安排了。');
       const o = s.orders.find((x) => x.id === a.id);
       if (!o || o.status !== 'accepted') return fail('先接单。');
       if (!canFulfil(s, o)) return fail(`货不够（要 ${o.minStars} 星以上）。`);
@@ -327,10 +334,11 @@ function apply(s: GameState, a: Action): ActionResult {
       const c = CHANNELS[o.channel];
       s.receivables.push({ id: s.nextId++, from: c.who, amount, dueDay: s.day + o.payDays });
       s.orders = s.orders.filter((x) => x !== o);
-      s.afternoonUsed = true;
+      if (sales) pay(s, round(amount * SALES.commission), true);
+      else s.afternoonUsed = true;
       s.stats.delivered += 1;
-      s.reputation += o.channel === 'restaurant' ? 25 : 12;
-      log(s, `给${c.who}送了货，¥${amount.toLocaleString()}，${o.payDays} 天后结账。`, 'good');
+      s.reputation += o.channel === 'restaurant' ? 25 : o.channel === 'supermarket' ? 30 : 12;
+      log(s, `${sales ? `${sales.name}去` : ''}给${c.who}送了货，¥${amount.toLocaleString()}，${o.payDays} 天后结账。`, 'good');
       return OK;
     }
     case 'afternoon': {
@@ -382,9 +390,61 @@ function apply(s: GameState, a: Action): ActionResult {
       log(s, `招了帮工${name}，明天上工，月薪 ¥${HIRE.salary.toLocaleString()}。`, 'good');
       return OK;
     }
+    case 'hireSales': {
+      if (s.staff.some((p) => p.role === 'sales')) return fail('已经有销售了。');
+      if (repLevel(s.reputation) < 2) return fail('口碑到「镇上有名」才请得动老周。');
+      s.staff.push({ id: 'zhou', name: SALES.name, role: 'sales', salary: SALES.salary, points: 0, awayDays: 0, apprentice: -1, graduated: false });
+      log(s, `请来销售${SALES.name}：订单来得更勤，送货不用你跑，提成 2%。`, 'good');
+      return OK;
+    }
+    case 'packGift': {
+      const boxes = Math.floor(a.boxes);
+      if (boxes < 1) return fail('至少一盒。');
+      const need = boxes * GIFT.premiumPerBox;
+      if (stockOf(s, 'premium', GIFT.minStars) < need) return fail(`要 ${need} 斤 ${GIFT.minStars} 星以上头抽。`);
+      if (!pay(s, boxes * GIFT.boxCost)) return fail('钱不够买礼盒。');
+      const taken = takeStock(s, 'premium', need, GIFT.minStars);
+      let left = boxes;
+      for (let i = 4; i >= 0 && left > 0; i--) {
+        const b = Math.min(left, Math.floor(taken[i] / GIFT.premiumPerBox));
+        if (b) addStock(s, 'gift', b, i + 1);
+        left -= b;
+      }
+      if (left > 0) addStock(s, 'gift', left, GIFT.minStars);
+      log(s, `包了 ${boxes} 盒头抽礼盒。`, 'good');
+      return OK;
+    }
+    case 'cellarIn': {
+      if (!s.facilities.cellar) return fail('还没有陈酿窖。');
+      const qty = Math.floor(a.qty);
+      const used = s.cellar.reduce((x, l) => x + l.qty, 0);
+      if (qty < 10) return fail('至少 10 斤。');
+      if (used + qty > CELLAR.capacity) return fail(`窖里只剩 ${CELLAR.capacity - used} 斤的位置。`);
+      if (stockOf(s, 'light', CELLAR.minStars) < qty) return fail(`要 ${CELLAR.minStars} 星以上生抽 ${qty} 斤。`);
+      const taken = takeStock(s, 'light', qty, CELLAR.minStars);
+      taken.forEach((t, i) => t && s.cellar.push({ id: s.nextId++, qty: t, stars: i + 1, startDay: s.day }));
+      log(s, `${qty} 斤生抽入窖，${CELLAR.days} 天后开坛。`);
+      return OK;
+    }
+    case 'enterSupermarket': {
+      if (!s.facilities.bottling) return fail('先建灌装线。');
+      if (s.flags.supermarket) return fail('已经进场了。');
+      if (repLevel(s.reputation) < CHANNELS.supermarket.minRep) return fail('口碑还不够，商超不收。');
+      if (!pay(s, SUPERMARKET_FEE)) return fail('条码费不够。');
+      s.flags.supermarket = 1;
+      log(s, `交了条码费 ¥${SUPERMARKET_FEE.toLocaleString()}，恒丰酱油上了府城商超的货架。账期 60 天。`, 'good');
+      return OK;
+    }
+    case 'continueGame': {
+      if (!s.ending || s.ending.id === 'closed') return fail('不能继续。');
+      s.ending = null;
+      s.flags.freePlay = 1;
+      log(s, '恒丰酱园继续开门，新的一年开始了。', 'good');
+      return OK;
+    }
     case 'fire': {
       const p = s.staff.find((x) => x.id === a.staffId);
-      if (!p || p.role !== 'helper') return fail('不能辞退。');
+      if (!p || p.role === 'master') return fail('不能辞退。');
       if (['kun', 'lan'].includes(p.id)) return fail(`${p.name}是老伙计，顾伯不答应。`);
       s.staff = s.staff.filter((x) => x !== p);
       s.reputation = Math.max(0, s.reputation - 5);
@@ -408,6 +468,7 @@ function apply(s: GameState, a: Action): ActionResult {
       if (repLevel(s.reputation) < next.minRep) return fail('口碑还不够。');
       if (!pay(s, next.cost)) return fail('钱不够。');
       s.yardLevel += 1;
+      s.koji.capacity = Math.max(s.koji.capacity, next.koji);
       log(s, `酱园升级为「${next.name}」，晒场能摆 ${next.maxVats} 口缸。`, 'good');
       return OK;
     }

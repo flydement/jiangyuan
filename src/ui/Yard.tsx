@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { BEANS, COSTS, RAIN_CHANCE, RISK_SPOIL, SALT } from '../engine/config';
+import { BEANS, COSTS, RISK_SPOIL, SALT } from '../engine/config';
+import { rainChance } from '../engine/weather';
 import { KOJI_GRADE_NAMES, kojiGradeOf } from '../engine/koji';
 import type { SaltLevel, Vat } from '../engine/types';
 import { batchStars, isActive } from '../engine/vat';
@@ -140,7 +141,7 @@ export function VatDrawer({ vatId, onClose }: { vatId: number; onClose: () => vo
             {isActive(v) && (
               <>
                 <button disabled={v.covered || v.turnedToday} onClick={() => dispatch({ type: 'turn', vatId: v.id })}>
-                  翻缸 <small>1 工分</small>
+                  翻缸 <small>0.5 工分</small>
                 </button>
                 {v.covered ? (
                   <button onClick={() => dispatch({ type: 'uncover', vatId: v.id })}>开盖</button>
@@ -217,10 +218,10 @@ export function Yard() {
   const advice =
     w.shown === 'storm' || s.weather.upcoming[0]?.shown === 'storm'
       ? '台风/暴雨要来，全部加固！'
-      : RAIN_CHANCE[w.shown] >= 50
+      : rainChance(w.shown, s.day) >= 50
         ? `今天多半下雨，还有 ${uncovered} 口缸没盖。`
         : w.shown === 'cloudy'
-          ? '阴天降雨三成。翻不翻、盖不盖，你拿主意。'
+          ? `阴天，降雨约 ${rainChance('cloudy', s.day)}%。翻不翻、盖不盖，你拿主意。`
           : `晴天！还有 ${untuned} 口缸能翻。`;
   return (
     <section className="yard">

@@ -20,7 +20,7 @@ export function Build() {
         {next ? (
           <>
             <p className="muted">
-              下一级「{next.name}」：口碑到「{REP_NAMES[next.minRep]}」，花 {money(next.cost)}，能摆 {next.maxVats} 口缸。
+              下一级「{next.name}」：口碑到「{REP_NAMES[next.minRep]}」，花 {money(next.cost)}，能摆 {next.maxVats} 口缸，曲房扩到 {next.koji} 批。
             </p>
             <button className="btn-primary" onClick={() => dispatch({ type: 'upgradeYard' })}>
               扩园
@@ -72,7 +72,7 @@ export function Build() {
             );
           })}
         </div>
-        <p className="muted">灌装线、商超、陈酿窖、礼盒、文旅体验区在后续版本开放。</p>
+        <p className="muted">电商直播、文旅体验区、鱼露在后续版本开放。</p>
       </div>
 
       {s.loan > 0 && (

@@ -38,7 +38,7 @@ export function computeLabor(s: GameState) {
   for (const p of s.staff) {
     if (p.awayDays > 0) continue;
     if (p.role === 'master') masterPts += p.points;
-    else {
+    else if (p.role === 'helper') {
       pool += p.points;
       if (p.graduated) masterPts += 1;
     }
@@ -130,14 +130,15 @@ export function createGame(seed = Date.now() % 2147483647): GameState {
     koji: { mode: 'normal', batches: [], capacity: 4 },
     pickles: [],
     resun: [],
+    cellar: [],
     dregs: 0,
-    inventory: { premium: [0, 0, 0, 0, 0], light: [0, 0, 200, 0, 0], dark: [0, 0, 300, 0, 0], pickle: [0, 0, 0, 0, 0] },
-    pricing: { premium: 'normal', light: 'normal', dark: 'normal', pickle: 'normal' },
+    inventory: { premium: [0, 0, 0, 0, 0], light: [0, 0, 200, 0, 0], dark: [0, 0, 300, 0, 0], pickle: [0, 0, 0, 0, 0], aged: [0, 0, 0, 0, 0], gift: [0, 0, 0, 0, 0] },
+    pricing: { premium: 'normal', light: 'normal', dark: 'normal', pickle: 'normal', aged: 'normal', gift: 'normal' },
     orders: [],
     receivables: [],
     staff,
     playerCraft: 0,
-    facilities: { shed: false, kojiControl: false, pressRoom: false },
+    facilities: { shed: false, kojiControl: false, pressRoom: false, bottling: false, cellar: false },
     modifiers: [],
     flags: {},
     pendingEvents: [],

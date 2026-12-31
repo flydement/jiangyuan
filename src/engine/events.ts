@@ -424,6 +424,54 @@ export const EVENTS: Record<string, EventDef> = {
     ],
   },
 
+  master_retire: {
+    id: 'master_retire',
+    title: '顾伯要退休',
+    who: '顾伯',
+    text: (s) => {
+      const heir = s.staff.find((p) => p.graduated);
+      return heir
+        ? `“干不动喽。${heir.name}出师了，曲房交给他，我放心。”`
+        : '“干不动喽。可惜没带出个徒弟……我走了，曲房谁来看？”';
+    },
+    choices: (s) => {
+      const heir = s.staff.find((p) => p.graduated);
+      return [
+        {
+          label: heir ? `风风光光送顾伯，${heir.name}接班` : '送顾伯退休',
+          desc: heir ? '徒弟升为老师傅，手艺传下去了' : '没人会看曲，坏曲风险翻倍（手艺断代）',
+          apply: (st) => {
+            st.staff = st.staff.filter((p) => p.role !== 'master');
+            const h = st.staff.find((p) => p.graduated);
+            st.flags.retired = 1;
+            if (h) {
+              h.role = 'master';
+              h.points = 3;
+              h.salary = 5000;
+              h.graduated = false;
+              h.apprentice = -1;
+              addRep(st, 30);
+              return `${h.name}成了恒丰的新师傅。顾伯每天还来晒场转一圈。`;
+            }
+            st.flags.craftLost = 1;
+            addRep(st, -20);
+            return '顾伯走了，曲房一下子冷清了。手艺断了代。';
+          },
+        },
+        {
+          label: '请顾伯再留一年',
+          desc: '月薪涨到 ¥7,500',
+          apply: (st) => {
+            const m = master(st);
+            if (m) m.salary = 7500;
+            st.flags.cd_retire = st.day;
+            return '顾伯叹口气：“那就再看一年曲。”';
+          },
+        },
+      ];
+    },
+  },
+
   competition: {
     id: 'competition',
     title: '老字号评选',
@@ -492,6 +540,11 @@ export function rollEvents(s: GameState, rng: Rng) {
   const lv = repLevel(s.reputation);
   const seasonTurn = [3, 6, 9, 12].includes(month) && day <= 5;
   const m = master(s);
+  if (m && m.id === 'gu' && !s.flags.retired && s.day >= 420 && cd('retire', 300) && rng.chance(0.02)) {
+    push('master_retire');
+    mark('retire');
+    return;
+  }
   const candidates: [string, number, boolean][] = [
     ['master_sick', seasonTurn ? 0.03 : 0.004, !!m && m.awayDays <= 0 && cd('sick', 60)],
     ['old_customer', 0.04, cd('old_customer', 15)],

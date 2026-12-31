@@ -15,6 +15,12 @@ import { Side } from './ui/Side';
 import { Start } from './ui/Start';
 import { TopBar } from './ui/TopBar';
 import { Yard } from './ui/Yard';
+import { type Sfx, play, setAmbient, soundEnabled, toggleSound } from './ui/sound';
+
+const SFX: Partial<Record<Action['type'], Sfx>> = {
+  turn: 'turn', turnAll: 'turn', routine: 'turn', cover: 'cover', coverAll: 'cover', reinforce: 'cover', reinforceAll: 'cover',
+  press: 'press', deliver: 'coin', sellDregs: 'coin', endDay: 'bell', packGift: 'coin',
+};
 
 const TABS = [
   { id: 'yard', name: '晒场', View: Yard },
@@ -35,6 +41,7 @@ export default function App() {
   const [speed, setSpeed] = useState(0);
   const [toast, setToast] = useState<{ text: string; bad: boolean; id: number } | null>(null);
   const [canContinue] = useState(hasSave);
+  const [sound, setSound] = useState(soundEnabled);
   const ackRef = useRef<Record<string, number>>({});
   const lastPause = useRef<{ text: string; soft: boolean } | null>(null);
 
@@ -50,7 +57,11 @@ export default function App() {
       const cur = gameRef.current;
       if (!cur) return { ok: false, msg: '还没开张' };
       const { state, result } = gameReducer(cur, a);
-      if (result.ok) commit(state);
+      if (result.ok) {
+        commit(state);
+        const sfx = SFX[a.type];
+        if (sfx) play(sfx);
+      } else play('bad');
       if (result.msg) showToast(result.msg, !result.ok);
       return result;
     },
@@ -88,6 +99,30 @@ export default function App() {
     return () => clearInterval(id);
   }, [speed, commit, showToast]);
 
+  // 环境声跟着天气走
+  useEffect(() => {
+    if (game) setAmbient(game.weather.today.type === 'storm' ? 'storm' : game.weather.today.shown);
+  }, [game?.weather.today.shown, game?.weather.today.type, sound, game]);
+
+  // 快捷键：空格结束今天，R 老规矩，P 暂停，1—6 切分区
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const cur = gameRef.current;
+      const el = e.target as HTMLElement | null;
+      if (!cur || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) return;
+      if (cur.pendingEvents.length || cur.notices.length || cur.ending) return;
+      if (e.key === ' ') {
+        e.preventDefault();
+        dispatch({ type: 'endDay' });
+      } else if (e.key === 'r' || e.key === 'R') dispatch({ type: 'routine' });
+      else if (e.key === 'p' || e.key === 'P') setSpeed((v) => (v ? 0 : 1));
+      else if (/^[1-6]$/.test(e.key)) setTab(TABS[Number(e.key) - 1].id);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [dispatch]);
+
   const endDay = () => {
     const r = dispatch({ type: 'endDay' });
     if (r.ok) setToast(null);
@@ -112,7 +147,7 @@ export default function App() {
     );
   }
 
-  const View = TABS.find((t) => t.id === tab)!.View;
+  const Tab = TABS.find((t) => t.id === tab)!;
   return (
     <GameCtx.Provider value={ctx}>
       <div className={`app wx-${game.weather.today.shown}`}>
@@ -125,6 +160,8 @@ export default function App() {
             setSpeed(n);
           }}
           onEndDay={endDay}
+          sound={sound}
+          onSound={() => game && setSound(toggleSound(game.weather.today.shown))}
           onMenu={() => {
             if (confirm('回到开始界面？进度已自动存档。')) {
               setSpeed(0);
@@ -145,7 +182,7 @@ export default function App() {
         </nav>
         <div className="layout">
           <main className="main">
-            <View />
+            {Tab.id === 'ledger' ? <Ledger onLoad={commit} /> : <Tab.View />}
           </main>
           <Side />
         </div>

@@ -1,13 +1,13 @@
 export type WeatherType = 'sunny' | 'cloudy' | 'rain' | 'storm';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
-export type ProductId = 'premium' | 'light' | 'dark' | 'pickle';
+export type ProductId = 'premium' | 'light' | 'dark' | 'pickle' | 'aged' | 'gift';
 export type BeanId = 'local' | 'northeast' | 'black';
 export type SaltLevel = 'light' | 'std' | 'heavy';
 export type KojiGrade = 'good' | 'ok' | 'bad';
 export type PriceTier = 'cheap' | 'normal' | 'premium';
 export type KojiMode = 'vent' | 'normal' | 'warm';
-export type FacilityId = 'shed' | 'kojiControl' | 'pressRoom';
-export type ChannelId = 'grocery' | 'restaurant';
+export type FacilityId = 'shed' | 'kojiControl' | 'pressRoom' | 'bottling' | 'cellar';
+export type ChannelId = 'grocery' | 'restaurant' | 'supermarket';
 export type Tone = 'info' | 'good' | 'warn' | 'bad';
 
 export interface DayWeather {
@@ -41,6 +41,13 @@ export interface Batch {
 }
 
 export type VatStatus = 'broken' | 'empty' | 'ferment' | 'mature';
+
+export interface CellarLot {
+  id: number;
+  qty: number;
+  stars: number;
+  startDay: number;
+}
 
 /** 压榨后余料移到复晒区晒成老抽，不占缸 */
 export interface ResunBatch {
@@ -106,7 +113,7 @@ export interface Receivable {
 export interface Staff {
   id: string;
   name: string;
-  role: 'master' | 'helper';
+  role: 'master' | 'helper' | 'sales';
   salary: number;
   points: number;
   awayDays: number;
@@ -193,6 +200,8 @@ export interface GameState {
   koji: { mode: KojiMode; batches: KojiBatch[]; capacity: number };
   pickles: PickleBatch[];
   resun: ResunBatch[];
+  /** 陈酿窖里的生抽 */
+  cellar: CellarLot[];
   dregs: number;
   inventory: Record<ProductId, number[]>;
   pricing: Record<ProductId, PriceTier>;

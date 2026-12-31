@@ -1,5 +1,5 @@
 import { DAYS_PER_YEAR, dateOf, formatDate, isMonthEnd, seasonOf, termToday } from './calendar';
-import { APPRENTICE_GOAL, CHANNELS, COSTS, FACILITIES, KOJI, LOAN, REP_NAMES, START, YIELD } from './config';
+import { APPRENTICE_GOAL, CELLAR, CHANNELS, COSTS, FACILITIES, KOJI, LOAN, REP_NAMES, SALES, START, YIELD } from './config';
 import { rollEvents } from './events';
 import { simulateKojiDay } from './koji';
 import { addStock, makeOrder, repLevel, simulateRetail } from './market';
@@ -21,7 +21,7 @@ export function endDay(s: GameState) {
 
   // 1. 曲房
   for (const k of s.koji.batches) {
-    const r = simulateKojiDay(k, w, s.koji.mode, s.facilities.kojiControl, s.day, rng);
+    const r = simulateKojiDay(k, w, s.koji.mode, s.facilities.kojiControl, s.day, rng, !!s.flags.craftLost);
     if (r.mishap === 'caught') log(s, '顾伯看曲时发现一角起了杂菌，及时挑掉了。', 'warn');
     if (r.becameReady) log(s, `一批${k.health >= 75 ? '好' : ''}曲出房了，${KOJI.staleAfter} 天内要下缸，放久了曲会老。`, 'good');
   }
@@ -64,6 +64,16 @@ export function endDay(s: GameState) {
       s.dregs += YIELD.dregs;
       s.resun = s.resun.filter((x) => x !== r);
       log(s, `「${r.vatName}」的余料复晒成老抽 ${qty} 斤（${stars} 星），出酱渣 ${YIELD.dregs} 斤。`, 'good');
+    }
+  }
+
+  // 2c. 陈酿窖
+  for (const lot of [...s.cellar]) {
+    if (s.day - lot.startDay + 1 >= CELLAR.days) {
+      const qty = round(lot.qty * CELLAR.yield);
+      addStock(s, 'aged', qty, Math.min(5, lot.stars + 1));
+      s.cellar = s.cellar.filter((x) => x !== lot);
+      log(s, `窖藏一年的生抽开坛了：陈酿生抽 ${qty} 斤（${Math.min(5, lot.stars + 1)} 星）。`, 'good');
     }
   }
 
@@ -163,12 +173,15 @@ function morning(s: GameState, rng: Rng) {
   }
   // 订单
   const lv = repLevel(s.reputation);
-  for (const ch of ['grocery', 'restaurant'] as const) {
+  const hasSales = s.staff.some((p) => p.role === 'sales');
+  for (const ch of ['grocery', 'restaurant', 'supermarket'] as const) {
     const c = CHANNELS[ch];
     const scripted = ch === 'grocery' && s.day === 5 && !s.flags.firstGrocery;
-    const unlocked = lv >= c.minRep || (ch === 'grocery' && s.flags.firstGrocery);
+    let unlocked = lv >= c.minRep || (ch === 'grocery' && !!s.flags.firstGrocery);
+    if (ch === 'supermarket') unlocked = s.facilities.bottling && !!s.flags.supermarket;
+    const every = Math.round(c.every * (hasSales ? SALES.orderSpeedup : 1));
     const key = `lastOrder_${ch}`;
-    if (scripted || (unlocked && s.day - (s.flags[key] ?? -99) >= c.every && !s.orders.some((o) => o.channel === ch))) {
+    if (scripted || (unlocked && s.day - (s.flags[key] ?? -99) >= every && !s.orders.some((o) => o.channel === ch))) {
       const o = makeOrder(s, ch, rng, scripted ? { scale: 0.7, note: '第一单' } : {});
       s.orders.push(o);
       s.flags[key] = s.day;
@@ -184,7 +197,13 @@ function morning(s: GameState, rng: Rng) {
       text: `你守了恒丰酱园三个月。营收 ¥${Math.round(s.stats.revenue).toLocaleString()}，压榨 ${s.stats.pressed} 缸，坏了 ${s.stats.lost} 缸，口碑「${REP_NAMES[repLevel(s.reputation)]}」。好酱还在缸里慢慢长，往后会越来越好。`,
     });
   }
-  if (s.day > 0 && s.day % DAYS_PER_YEAR === 0) s.ending = computeEnding(s, false);
+  if (s.day > 0 && s.day % DAYS_PER_YEAR === 0) {
+    const e = computeEnding(s, false);
+    if (s.flags.freePlay) {
+      s.notices.push({ title: `第${dateOf(s.day - 1).year}年年终`, text: `这一年的走向：「${e.title}」，年度评分 ${Math.round(e.score)}。${e.text}` });
+      s.flags.honored = 0;
+    } else s.ending = e;
+  }
 }
 
 function monthEnd(s: GameState) {
@@ -206,7 +225,7 @@ function monthEnd(s: GameState) {
   s.stats.monthRevenue = 0;
   s.stats.monthExpense = 0;
 
-  if (s.cash < -10000 || (s.cash < 0 && s.loan > 0 && (s.flags.yearcardYear ?? 0) === d.year)) {
+  if ((s.cash < -10000 && s.loan > 0) || (s.cash < 0 && s.loan > 0 && (s.flags.yearcardYear ?? 0) === d.year)) {
     s.ending = computeEnding(s, true);
     return;
   }

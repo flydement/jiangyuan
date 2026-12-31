@@ -1,5 +1,5 @@
 import { dateOf, isPlumRain, seasonOf } from './calendar';
-import { PLUM_RAIN_TABLE, SEASON_NAMES, TEMP_RANGE, WEATHER_NAMES, WEATHER_TABLE } from './config';
+import { PLUM_RAIN_TABLE, RAIN_CHANCE, SEASON_NAMES, TEMP_RANGE, WEATHER_NAMES, WEATHER_TABLE } from './config';
 import { Rng, clamp, round } from './rng';
 import type { DayWeather, WeatherType } from './types';
 
@@ -53,3 +53,9 @@ export function seasonLabel(dayIndex: number): string {
 }
 
 export const isHot = (w: DayWeather) => w.temp >= 35;
+
+/** 预报的降雨概率；梅雨期报“阴”也常下雨 */
+export function rainChance(shown: WeatherType, dayIndex: number): number {
+  if (shown === 'cloudy' && isPlumRain(dayIndex)) return 55;
+  return RAIN_CHANCE[shown];
+}

@@ -32,7 +32,7 @@ export interface KojiDayResult {
   becameReady: boolean;
 }
 
-export function simulateKojiDay(k: KojiBatch, w: DayWeather, mode: KojiMode, control: boolean, today: number, rng: Rng): KojiDayResult {
+export function simulateKojiDay(k: KojiBatch, w: DayWeather, mode: KojiMode, control: boolean, today: number, rng: Rng, craftLost = false): KojiDayResult {
   const res: KojiDayResult = { mishap: 'none', becameReady: false };
   if (k.ready) {
     k.readyDays += 1;
@@ -52,6 +52,7 @@ export function simulateKojiDay(k: KojiBatch, w: DayWeather, mode: KojiMode, con
   const inspected = k.inspectedDay === today;
   let p = 0.06 + (r.humidity > 85 ? 0.08 : 0);
   if (control) p /= 2;
+  if (craftLost) p *= 2;
   if (rng.chance(p)) {
     if (inspected) {
       d -= 4;

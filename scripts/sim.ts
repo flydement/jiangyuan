@@ -3,12 +3,13 @@ import { botDay } from './bot';
 
 const seeds = [1, 2, 3, 42, 777, 2026];
 const careless = process.argv.includes('--careless');
+const grow = process.argv.includes('--grow');
 for (const seed of seeds) {
   const s = createGame(seed);
   const cashByMonth: number[] = [];
   let minCash = Infinity;
   while (!s.ending && s.day < 360) {
-    botDay(s, { careless });
+    botDay(s, { careless, grow });
     minCash = Math.min(minCash, s.cash);
     if (s.day % 30 === 0) cashByMonth.push(Math.round(s.cash / 1000));
   }

@@ -1,12 +1,15 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { exportSave, importSave } from '../engine/save';
 import { formatDate } from '../engine/calendar';
 import { yearScore } from '../engine/ending';
 import type { Tone } from '../engine/types';
 import { useGame } from './context';
 import { money } from './format';
 
-export function Ledger() {
+export function Ledger({ onLoad }: { onLoad?: (s: import('../engine/types').GameState) => void }) {
   const { game: s } = useGame();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [msg, setMsg] = useState('');
   const [tone, setTone] = useState<Tone | 'all'>('all');
   const ys = yearScore(s);
   const maxRev = Math.max(1, ...s.reports.map((r) => Math.max(r.revenue, r.expense)));
@@ -80,6 +83,42 @@ export function Ledger() {
         <p className="muted">
           累计营收 {money(s.stats.revenue)} · 压榨 {s.stats.pressed} 缸 · 坏缸 {s.stats.lost} · 送货 {s.stats.delivered} 单
         </p>
+      </div>
+
+      <div className="panel">
+        <h2>存档</h2>
+        <p className="muted">每过一天自动存在本机浏览器。换设备可导出存档文件。</p>
+        <div className="btns">
+          <button
+            onClick={() => {
+              const blob = new Blob([exportSave(s)], { type: 'application/json' });
+              const a = document.createElement('a');
+              a.href = URL.createObjectURL(blob);
+              a.download = `酱园存档-第${s.day + 1}天.json`;
+              a.click();
+              URL.revokeObjectURL(a.href);
+            }}
+          >
+            导出存档
+          </button>
+          <button onClick={() => fileRef.current?.click()}>导入存档</button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              const loaded = importSave(await f.text());
+              setMsg(loaded ? '读档成功。' : '这个文件不是酱园存档。');
+              if (loaded) onLoad?.(loaded);
+              e.target.value = '';
+            }}
+          />
+        </div>
+        {msg && <p className="muted">{msg}</p>}
+        <p className="muted small">快捷键：空格 结束今天 · R 老规矩排工 · P 暂停/播放 · 1—6 切分区</p>
       </div>
 
       <div className="panel wide">
