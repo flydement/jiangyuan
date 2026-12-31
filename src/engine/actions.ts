@@ -13,7 +13,8 @@ import { BEANS } from './config';
 import { batchStars, emptyVat, isActive, newBatch } from './vat';
 
 export type Action =
-  | { type: 'turn'; vatId: number }
+  | { type: 'turn'; vatId: number; hand?: boolean }
+  | { type: 'greet' }
   | { type: 'turnAll' }
   | { type: 'cover'; vatId: number }
   | { type: 'uncover'; vatId: number }
@@ -27,7 +28,7 @@ export type Action =
   | { type: 'renameVat'; vatId: number; name: string }
   | { type: 'startKoji'; bean: BeanId; count: number }
   | { type: 'setKojiMode'; mode: KojiMode }
-  | { type: 'inspectKoji' }
+  | { type: 'inspectKoji'; bonus?: number }
   | { type: 'pitch'; kojiId: number; vatId: number; salt: SaltLevel }
   | { type: 'press'; vatId: number }
   | { type: 'startPickle' }
@@ -122,7 +123,25 @@ function apply(s: GameState, a: Action): ActionResult {
   switch (a.type) {
     case 'turn': {
       const v = vatOf(s, a.vatId);
-      return v ? turn(s, v) : fail('没有这口缸');
+      if (!v) return fail('没有这口缸');
+      const r = turn(s, v);
+      if (r.ok && a.hand && v.batch) {
+        // 亲手翻缸：手感好，多出一点香
+        v.batch.flavor.aroma = Math.min(100, v.batch.flavor.aroma + 0.8);
+        return { ok: true, msg: '你亲手翻了一遍，酱香扑鼻。香 +0.8' };
+      }
+      return r;
+    }
+    case 'greet': {
+      if (s.flags.greetDay !== s.day) {
+        s.flags.greetDay = s.day;
+        s.flags.greetCount = 0;
+      }
+      if (s.flags.greetCount >= 3) return fail('街坊都打过招呼了。');
+      s.flags.greetCount += 1;
+      s.reputation += 1;
+      const lines = ['“恒丰的酱油，还是老味道！”', '“今天晒得好，闻着就香。”', '“给我留两斤头抽啊。”', '“顾伯身子还硬朗吧？”'];
+      return { ok: true, msg: `${lines[(s.day + s.flags.greetCount) % lines.length]} 口碑 +1` };
     }
     case 'turnAll':
       return batchDo(s, s.vats.filter((v) => isActive(v) && !v.covered && !v.turnedToday), (v) => turn(s, v));
@@ -240,12 +259,13 @@ function apply(s: GameState, a: Action): ActionResult {
       if (list.every((k) => k.inspectedDay === s.day)) return fail('今天看过了。');
       if (!canInspect(s)) return fail(masterPresent(s) ? '顾伯今天的工分用完了。' : '顾伯不在，没人会看曲。');
       useLabor(s, LABOR_COST.inspect, true);
+      const bonus = Math.max(0, Math.min(4, a.bonus ?? 0));
       for (const k of list) {
         k.inspectedDay = s.day;
-        k.health = Math.min(100, k.health + 3);
+        k.health = Math.min(100, k.health + 3 + bonus);
         k.lastSeenHealth = k.health;
       }
-      return { ok: true, msg: '看过曲了，曲质看得见了。' };
+      return { ok: true, msg: bonus >= 3 ? '杂菌挑得干干净净，顾伯点头。' : '看过曲了，曲质看得见了。' };
     }
     case 'pitch': {
       const k = s.koji.batches.find((x) => x.id === a.kojiId);

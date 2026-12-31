@@ -137,3 +137,23 @@ describe('杂项', () => {
     expect(importSave('not json')).toBeNull();
   });
 });
+
+describe('互动', () => {
+  it('亲手翻缸多出香气；街坊招呼一天最多 3 次', () => {
+    const s = rich();
+    const a0 = s.vats[0].batch!.flavor.aroma;
+    expect(reduce(s, { type: 'turn', vatId: 1, hand: true }).ok).toBe(true);
+    expect(s.vats[0].batch!.flavor.aroma).toBeCloseTo(a0 + 0.8);
+    const rep = s.reputation;
+    for (let i = 0; i < 3; i++) expect(reduce(s, { type: 'greet' }).ok).toBe(true);
+    expect(reduce(s, { type: 'greet' }).ok).toBe(false);
+    expect(s.reputation).toBe(rep + 3);
+  });
+  it('看曲小游戏的加成有上限', () => {
+    const s = rich();
+    reduce(s, { type: 'startKoji', bean: 'local', count: 1 });
+    const h = s.koji.batches[0].health;
+    reduce(s, { type: 'inspectKoji', bonus: 99 });
+    expect(s.koji.batches[0].health).toBeCloseTo(Math.min(100, h + 7));
+  });
+});

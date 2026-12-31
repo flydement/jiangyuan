@@ -5,6 +5,7 @@ import { laborLeft } from '../engine/state';
 import { rainChance, weatherLabel } from '../engine/weather';
 import { useGame } from './context';
 import { money, pts } from './format';
+import { useTween } from './fx';
 
 export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound }: { speed: number; setSpeed: (n: number) => void; onEndDay: () => void; onMenu: () => void; sound: boolean; onSound: () => void }) {
   const { game: s } = useGame();
@@ -12,6 +13,7 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound }: { 
   const term = currentTerm(s.day);
   const lv = repLevel(s.reputation);
   const next = REP_LEVELS[lv + 1];
+  const cash = useTween(s.cash);
   return (
     <header className={`topbar sky-${t.shown}`}>
       <div className="sky-fx" aria-hidden="true" />
@@ -47,15 +49,20 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound }: { 
       </div>
 
       <dl className="stats">
-        <div>
+        <div data-fx-anchor="cash">
           <dt>账上</dt>
-          <dd className={s.cash < 0 ? 'neg' : ''}>{money(s.cash)}</dd>
+          <dd className={s.cash < 0 ? 'neg' : ''}>{money(cash)}</dd>
         </div>
-        <div title={next ? `下一级还差 ${Math.ceil(next - s.reputation)}` : '最高'}>
+        <div data-fx-anchor="rep" title={next ? `下一级还差 ${Math.ceil(next - s.reputation)}` : '最高'}>
           <dt>口碑</dt>
           <dd>
             {REP_NAMES[lv]} <small>{Math.round(s.reputation)}</small>
           </dd>
+          {next && (
+            <div className="rep-bar">
+              <i style={{ width: `${((s.reputation - REP_LEVELS[lv]) / (next - REP_LEVELS[lv])) * 100}%` }} />
+            </div>
+          )}
         </div>
         <div title="上午可用工分（老师傅工分可做看曲）">
           <dt>工分</dt>

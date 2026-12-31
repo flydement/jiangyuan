@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { BEANS, COSTS, RISK_SPOIL, SALT } from '../engine/config';
 import { rainChance } from '../engine/weather';
 import { KOJI_GRADE_NAMES, kojiGradeOf } from '../engine/koji';
@@ -7,6 +7,8 @@ import { batchStars, isActive } from '../engine/vat';
 import { useGame } from './context';
 import { starText } from './format';
 import { Radar } from './Radar';
+import { type Fx, useFx } from './fx';
+import { StirPad } from './MiniGames';
 
 const STATUS: Record<Vat['status'], string> = { broken: '待修', empty: '空缸', ferment: '发酵中', mature: '可压榨' };
 
@@ -18,7 +20,7 @@ function vatTone(v: Vat): string {
   return p < 33 ? 'vat-young' : p < 70 ? 'vat-mid' : 'vat-late';
 }
 
-export function VatGlyph({ v, size = 64 }: { v: Vat; size?: number }) {
+export function VatGlyph({ v, size = 64, anim }: { v: Vat; size?: number; anim?: string }) {
   const { game: s } = useGame();
   const prog = v.batch ? (v.status === 'mature' ? 100 : v.batch.progress) : 0;
   const risk = v.batch?.risk ?? 0;
@@ -26,7 +28,10 @@ export function VatGlyph({ v, size = 64 }: { v: Vat; size?: number }) {
   const circ = 2 * Math.PI * r;
   const shed = v.sheltered && s.facilities.shed;
   return (
-    <div className={`vat ${vatTone(v)} ${risk >= 50 ? 'vat-danger' : ''}`} style={{ width: size, height: size }}>
+    <div
+      className={`vat ${vatTone(v)} ${risk >= 50 ? 'vat-danger' : ''} ${anim ? `anim-${anim}` : ''} ${v.status === 'mature' || (v.status === 'ferment' && !v.covered && s.weather.today.type === 'sunny') ? 'vat-steam' : ''}`}
+      style={{ width: size, height: size }}
+    >
       <svg className="vat-ring" viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} className="ring-bg" />
         {v.batch && (
@@ -49,13 +54,13 @@ export function VatGlyph({ v, size = 64 }: { v: Vat; size?: number }) {
   );
 }
 
-function VatCard({ v, onOpen }: { v: Vat; onOpen: () => void }) {
+function VatCard({ v, onOpen, anim }: { v: Vat; onOpen: () => void; anim?: string }) {
   const { dispatch } = useGame();
   const b = v.batch;
   const stop = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <article className={`vat-card ${v.status}`} onClick={onOpen} tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && onOpen()} aria-label={`${v.name}，${STATUS[v.status]}`}>
-      <VatGlyph v={v} />
+      <VatGlyph v={v} anim={anim} />
       <div className="vat-info">
         <div className="vat-name">{v.name}</div>
         <div className="vat-status">
@@ -137,6 +142,10 @@ export function VatDrawer({ vatId, onClose }: { vatId: number; onClose: () => vo
             </dl>
           )}
 
+          {isActive(v) && (
+            <StirPad key={`${v.id}-${s.day}`} disabled={v.covered || v.turnedToday} onDone={() => dispatch({ type: 'turn', vatId: v.id, hand: true })} />
+          )}
+
           <div className="drawer-actions">
             {isActive(v) && (
               <>
@@ -211,6 +220,21 @@ export function VatDrawer({ vatId, onClose }: { vatId: number; onClose: () => vo
 export function Yard() {
   const { game: s, dispatch } = useGame();
   const [open, setOpen] = useState<number | null>(null);
+  const [anims, setAnims] = useState<Record<number, string>>({});
+  const onFx = useCallback((fx: Fx) => {
+    if (fx.kind !== 'vat') return;
+    setAnims((a) => ({ ...a, [fx.vatId]: fx.anim }));
+    setTimeout(
+      () =>
+        setAnims((a) => {
+          if (a[fx.vatId] !== fx.anim) return a;
+          const { [fx.vatId]: _, ...rest } = a;
+          return rest;
+        }),
+      1100,
+    );
+  }, []);
+  useFx(onFx);
   const w = s.weather.today;
   const active = s.vats.filter(isActive);
   const uncovered = active.filter((v) => !v.covered && !(v.sheltered && s.facilities.shed)).length;
@@ -241,11 +265,15 @@ export function Yard() {
         </div>
       </div>
 
-      <div className={`vat-grid wx-${w.shown}`}>
+      <Street />
+
+      <div className={`vat-grid wx-${w.type === 'storm' ? 'storm' : w.shown}`}>
+        <YardWeather type={w.type === 'storm' ? 'storm' : w.shown} />
         {s.vats.map((v) => (
           <VatCard
             key={v.id}
             v={v}
+            anim={anims[v.id]}
             onOpen={() => {
               setOpen(v.id);
               dispatch({ type: 'viewVat' });
@@ -268,5 +296,58 @@ export function Yard() {
       )}
       {open !== null && <VatDrawer vatId={open} onClose={() => setOpen(null)} />}
     </section>
+  );
+}
+
+/** 晒场上的天气：雨丝、阳光、台风闪电 */
+function YardWeather({ type }: { type: string }) {
+  const drops = useMemo(
+    () => Array.from({ length: 36 }, (_, i) => ({ id: i, left: (i * 97) % 100, delay: ((i * 37) % 100) / 100, dur: 0.5 + ((i * 13) % 5) / 10 })),
+    [],
+  );
+  return (
+    <div className={`yard-weather yw-${type}`} aria-hidden="true">
+      {(type === 'rain' || type === 'storm') &&
+        drops.map((d) => <i key={d.id} className="drop" style={{ left: `${d.left}%`, animationDelay: `${d.delay}s`, animationDuration: `${d.dur}s` }} />)}
+      {type === 'sunny' && <div className="sunbeam" />}
+      {type === 'storm' && <div className="flash" />}
+    </div>
+  );
+}
+
+const FOLKS = ['👵', '👴', '🧑‍🍳', '👩', '🧒', '👨‍🌾', '🧓', '👩‍🦳'];
+
+/** 门口街景：昨天零打卖得越多，来打酱油的街坊越多；点一下打招呼 */
+function Street() {
+  const { game: s, dispatch } = useGame();
+  const retail = s.lastSummary?.retail ?? 300;
+  const rain = s.weather.today.shown === 'rain' || s.weather.today.shown === 'storm';
+  const n = Math.max(1, Math.min(7, Math.round(retail / 80)));
+  const folks = useMemo(
+    () => Array.from({ length: n }, (_, i) => ({ id: `${s.day}-${i}`, face: FOLKS[(s.day * 3 + i) % FOLKS.length], delay: i * 2.3, dur: 13 + ((i * 7) % 6), rtl: i % 2 === 1 })),
+    [n, s.day],
+  );
+  const greeted = s.flags.greetDay === s.day ? s.flags.greetCount : 0;
+  return (
+    <div className={`street ${rain ? 'street-rain' : ''}`}>
+      <div className="shopfront" title="恒丰酱园门面">
+        <span className="sign">恒丰</span>
+        <span className="jars">🏺🏺</span>
+      </div>
+      {folks.map((f) => (
+        <button
+          key={f.id}
+          className={`walker ${f.rtl ? 'rtl' : ''}`}
+          style={{ animationDelay: `${f.delay}s`, animationDuration: `${f.dur}s` }}
+          onClick={() => dispatch({ type: 'greet' })}
+          title="打个招呼"
+          aria-label="跟街坊打个招呼"
+        >
+          <span className="face">{f.face}</span>
+          <span className="bottle">{rain ? '☂️' : '🍶'}</span>
+        </button>
+      ))}
+      <span className="street-hint">点街坊打招呼 {greeted}/3</span>
+    </div>
   );
 }

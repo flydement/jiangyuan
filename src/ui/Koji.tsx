@@ -5,12 +5,14 @@ import { hasMod } from '../engine/market';
 import { canInspect, masterPresent } from '../engine/state';
 import type { BeanId, KojiMode, SaltLevel } from '../engine/types';
 import { useGame } from './context';
+import { KojiPick } from './MiniGames';
 
 export function Koji() {
   const { game: s, dispatch } = useGame();
   const [bean, setBean] = useState<BeanId>('local');
   const [count, setCount] = useState(1);
   const [salt, setSalt] = useState<SaltLevel>('std');
+  const [picking, setPicking] = useState(false);
   const reading = roomReading(s.weather.today, s.koji.mode, s.facilities.kojiControl);
   const verdict = readingVerdict(reading);
   const free = s.koji.capacity - s.koji.batches.length;
@@ -47,7 +49,7 @@ export function Koji() {
         <button
           className="btn-primary"
           disabled={!s.koji.batches.some((k) => !k.ready) || !canInspect(s)}
-          onClick={() => dispatch({ type: 'inspectKoji' })}
+          onClick={() => setPicking(true)}
           title="提前发现杂菌，曲质 +3"
         >
           {masterPresent(s) ? '请顾伯看曲' : s.playerCraft >= 20 ? '自己看曲' : '顾伯不在'} <small>1 师傅工分</small>
@@ -89,6 +91,20 @@ export function Koji() {
           })}
         </ul>
       </div>
+
+      {picking && (
+        <KojiPick
+          health={Math.min(...s.koji.batches.filter((k) => !k.ready).map((k) => k.health))}
+          onFinish={(bonus) => {
+            setPicking(false);
+            dispatch({ type: 'inspectKoji', bonus });
+          }}
+          onCancel={() => {
+            setPicking(false);
+            dispatch({ type: 'inspectKoji' });
+          }}
+        />
+      )}
 
       <div className="panel">
         <h2>蒸豆制曲</h2>

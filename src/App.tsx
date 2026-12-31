@@ -15,6 +15,8 @@ import { Side } from './ui/Side';
 import { Start } from './ui/Start';
 import { TopBar } from './ui/TopBar';
 import { Yard } from './ui/Yard';
+import { DayCurtain, FloatLayer } from './ui/Effects';
+import { diffFx } from './ui/fx';
 import { type Sfx, play, setAmbient, soundEnabled, toggleSound } from './ui/sound';
 
 const SFX: Partial<Record<Action['type'], Sfx>> = {
@@ -59,6 +61,7 @@ export default function App() {
       const { state, result } = gameReducer(cur, a);
       if (result.ok) {
         commit(state);
+        diffFx(cur, state, a.type);
         const sfx = SFX[a.type];
         if (sfx) play(sfx);
       } else play('bad');
@@ -95,6 +98,7 @@ export default function App() {
       let { state } = gameReducer(cur, { type: 'routine' });
       state = gameReducer(state, { type: 'endDay' }).state;
       commit(state);
+      diffFx(cur, state, 'auto');
     }, DAY_MS / speed);
     return () => clearInterval(id);
   }, [speed, commit, showToast]);
@@ -173,7 +177,7 @@ export default function App() {
         />
         <nav className="tabs" aria-label="分区">
           {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
+            <button key={t.id} data-fx-anchor={t.id} className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} aria-current={tab === t.id ? 'page' : undefined}>
               {t.name}
               {t.id === 'shop' && game.orders.some((o) => o.status === 'offer') && <i className="dot" aria-label="有新订单" />}
               {t.id === 'koji' && game.koji.batches.some((k) => k.ready) && <i className="dot" aria-label="曲出房了" />}
@@ -181,11 +185,13 @@ export default function App() {
           ))}
         </nav>
         <div className="layout">
-          <main className="main">
+          <main className="main view-enter" key={tab}>
             {Tab.id === 'ledger' ? <Ledger onLoad={commit} /> : <Tab.View />}
           </main>
           <Side />
         </div>
+        <FloatLayer />
+        <DayCurtain enabled={speed <= 1} />
         <EventModal />
         <NoticeModal />
         <EndingModal
