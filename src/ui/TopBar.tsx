@@ -77,12 +77,12 @@ export function TopBar({ speed, setSpeed, onEndDay, onMenu, sound, onSound, onHe
         <button className="icon-btn" onClick={onHelp} title="酿造手册（?）" aria-label="酿造手册">
           ？
         </button>
-        <button className="icon-btn" onClick={onSound} aria-pressed={sound} title={sound ? '关掉声音' : '打开雨声、鸟叫和节气铃'}>
+        <button className="icon-btn" onClick={onSound} aria-pressed={sound} aria-label="环境音效" title={sound ? '关掉声音' : '打开雨声、鸟叫和节气铃'}>
           {sound ? '🔊' : '🔈'}
         </button>
         <div className="speed" role="group" aria-label="时间速度">
           {[0, 1, 2, 4].map((n) => (
-            <button key={n} className={speed === n ? 'on' : ''} onClick={() => setSpeed(n)} aria-pressed={speed === n}>
+            <button key={n} className={speed === n ? 'on' : ''} onClick={() => setSpeed(n)} aria-pressed={speed === n} aria-label={n === 0 ? '暂停' : `${n}倍速`}>
               {n === 0 ? '⏸' : `${n}x`}
             </button>
           ))}
